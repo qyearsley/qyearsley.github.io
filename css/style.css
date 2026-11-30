@@ -462,8 +462,14 @@ p {
   font-size: 0.875rem;
 }
 
-.page-footer a {
+.page-footer a,
+.page-updated {
   color: var(--color-text-muted);
+}
+
+/* Date on the left, Source and History links on the right. */
+.page-updated {
+  margin-right: auto;
 }
 
 .section h2 {

@@ -7,6 +7,7 @@
 // See docs/development.md, Build Pipeline.
 //
 
+import { execFileSync } from "node:child_process"
 import { createHash } from "node:crypto"
 import {
   copyFileSync,
@@ -444,16 +445,36 @@ function historyUrl(pagePath) {
   return `${REPO_URL}/commits/main/${sourcePath(pagePath)}`
 }
 
-// Adds Source and History links after `</main>` on document pages. Games have
-// no `<header>` and fill the screen, so they get none. The homepage has its own
-// footer, and 404 is served at any URL. Runs before translation, so each /zh/
-// page inherits the footer, links to the English source, and has its labels
-// translated through zh-common.json.
-function injectPageFooter(html, pagePath) {
+// The date (YYYY-MM-DD) of the last commit that touched the page's source --
+// the same file or folder the Source link points to. Null when git has no
+// history for it: an uncommitted page, or a checkout without .git. CI needs
+// full history (fetch-depth: 0), or every page gets the latest commit's date.
+function lastCommitDate(pagePath) {
+  try {
+    const args = ["log", "-1", "--format=%cs", "--", sourcePath(pagePath)]
+    const out = execFileSync("git", args, { cwd: ROOT, encoding: "utf-8" })
+    return out.trim() || null
+  } catch {
+    return null
+  }
+}
+
+// Adds Source and History links after `</main>` on document pages, and the
+// last-updated date (YYYY-MM-DD, the same in both languages) when one is given. Games have no `<header>` and fill the
+// screen, so they get none. The homepage has its own footer, and 404 is served
+// at any URL. Runs before translation, so each /zh/ page inherits the footer,
+// links to the English source, and has its labels translated through
+// zh-common.json.
+function injectPageFooter(html, pagePath, updated = null) {
   if (pagePath === "index.html" || pagePath === "404.html") return html
   if (!html.includes("</header>")) return html
+  const updatedHtml = updated
+    ? `<span class="page-updated"><span>Updated</span> ` +
+      `<time datetime="${updated}">${updated}</time></span>`
+    : ""
   const footer =
     `<footer class="page-footer">` +
+    updatedHtml +
     `<a href="${sourceUrl(pagePath)}">Source</a>` +
     `<a href="${historyUrl(pagePath)}">History</a>` +
     `</footer>`
@@ -843,7 +864,8 @@ function build() {
   console.log("Adding page footers...")
   for (const file of findFiles(DIST, ".html")) {
     const html = readFileSync(file, "utf-8")
-    const withFooter = injectPageFooter(html, relative(DIST, file))
+    const pagePath = relative(DIST, file)
+    const withFooter = injectPageFooter(html, pagePath, lastCommitDate(pagePath))
     if (withFooter !== html) writeFileSync(file, withFooter)
   }
 
@@ -913,6 +935,7 @@ export {
   rewriteRelativePaths,
   injectLangMeta,
   injectPageFooter,
+  lastCommitDate,
   sourceUrl,
   historyUrl,
   checkUntranslated,

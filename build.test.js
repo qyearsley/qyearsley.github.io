@@ -26,6 +26,7 @@ import {
   generateSitemap,
   injectLangMeta,
   injectPageFooter,
+  lastCommitDate,
   sourceUrl,
   historyUrl,
   injectTranslatedPaths,
@@ -390,6 +391,33 @@ describe("injectPageFooter", () => {
     expect(zh).toContain(">源代码</a>")
     expect(zh).toContain(">修改历史</a>")
     expect(zh).toContain("/blob/main/javascript/coin-flipper.html")
+  })
+
+  test("shows the updated date when given, and translates its label", () => {
+    const html = injectPageFooter(docHtml, "javascript/coin-flipper.html", "2026-11-19")
+    expect(html).toContain('<time datetime="2026-11-19">2026-11-19</time>')
+    const zh = translateHtml(
+      html,
+      { Updated: "更新于" },
+      "javascript/coin-flipper.html",
+      new Set(),
+      new Set(),
+    )
+    expect(zh).toContain("<span>更新于</span>")
+  })
+
+  test("omits the date when there is none", () => {
+    expect(injectPageFooter(docHtml, "javascript/coin-flipper.html")).not.toContain("<time")
+  })
+})
+
+describe("lastCommitDate", () => {
+  test("returns an ISO date for a committed page", () => {
+    expect(lastCommitDate("javascript/coin-flipper.html")).toMatch(/^\d{4}-\d{2}-\d{2}$/)
+  })
+
+  test("returns null for a page git does not know", () => {
+    expect(lastCommitDate("no/such/page.html")).toBeNull()
   })
 })
 
