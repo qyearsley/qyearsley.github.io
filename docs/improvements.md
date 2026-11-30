@@ -12,7 +12,13 @@ last long version of this file is `git show 3ceed17:docs/improvements.md`.
 
 ## Open
 
-Nothing open. Add new items here.
+- **No guard on lockfile registry URLs.** On 2026-11-19 a local install wrote
+  46 `resolved` URLs from a work registry into `package-lock.json`. The URLs
+  were public for 11 days and broke `npm ci` in CI. History was rewritten on
+  2026-11-30. The commit check in the parent CLAUDE.md greps only the staged
+  diff of a session, so it did not see the lockfile. Add a check that fails when
+  any `resolved` URL does not start with `https://registry.npmjs.org/`. Run it
+  in CI and in lint-staged. The check must not name the work host.
 
 ## Deferred
 
