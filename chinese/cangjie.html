@@ -1,0 +1,412 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Cangjie Tutor - Quinten Yearsley</title>
+    <meta
+      name="description"
+      content="Learn the Cangjie shape-based input method: the keyboard, a learning path, and drills on common characters"
+    />
+    <meta name="theme-color" content="#2d3748" />
+    <link rel="stylesheet" href="/css/style.css" />
+    <link rel="stylesheet" href="/css/components.css" />
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <script type="module">
+      "use strict"
+
+      import {
+        KEYS,
+        NAMES,
+        GROUPS,
+        ROWS,
+        LEVELS,
+        radicals,
+        isCorrect,
+        answerFor,
+        usableEntries,
+        pickEntry,
+      } from "./cangjie.js"
+
+      let entry = null
+      let revealed = "" // the answer keys, lit up after Show answer
+      let right = 0
+      let tried = 0
+
+      const $ = (id) => document.getElementById(id)
+      const mode = () => $("mode").value
+
+      /** The keys learned so far: every group up to the chosen lesson. */
+      function learnedKeys() {
+        return GROUPS.slice(0, Number($("lesson").value))
+          .map((group) => group.keys)
+          .join("")
+      }
+
+      /** Characters to drill: the chosen grades, limited to the learned keys. */
+      function pool() {
+        const grade = $("grade").value
+        const all = grade === "0" ? LEVELS.flat() : LEVELS[Number(grade) - 1]
+        return usableEntries(all, learnedKeys(), mode())
+      }
+
+      function groupIndex(key) {
+        return GROUPS.findIndex((group) => group.keys.includes(key))
+      }
+
+      function buildKeyboard() {
+        for (const letters of ROWS) {
+          const row = document.createElement("div")
+          row.className = "kb-row"
+          for (const letter of letters) {
+            const key = document.createElement("button")
+            key.type = "button"
+            key.id = `key-${letter}`
+            key.className = "kb-key"
+            if (KEYS[letter]) {
+              key.classList.add(`group-${groupIndex(letter)}`)
+              key.setAttribute("aria-label", `${letter}, ${NAMES[letter]}`)
+              key.innerHTML =
+                `<span class="kb-letter">${letter}</span>` +
+                `<span class="kb-radical" lang="zh-Hant">${KEYS[letter]}</span>` +
+                `<span class="kb-name">${NAMES[letter]}</span>`
+              key.addEventListener("click", () => typeLetter(letter))
+            } else {
+              key.disabled = true
+              key.innerHTML = `<span class="kb-letter">${letter}</span><span class="kb-radical">-</span>`
+            }
+            row.appendChild(key)
+          }
+          $("keyboard").appendChild(row)
+        }
+        GROUPS.forEach((group, i) => {
+          const item = document.createElement("li")
+          item.innerHTML = `<span class="swatch group-${i}"></span>`
+          item.append(`${group.name}: ${group.keys[0]} to ${group.keys.at(-1)}`)
+          $("legend").appendChild(item)
+        })
+        GROUPS.forEach((group, i) => {
+          const option = document.createElement("option")
+          option.value = i + 1
+          option.textContent = `Lesson ${i + 1}: ${group.name} (${group.keys[0]} to ${group.keys.at(-1)})`
+          $("lesson").appendChild(option)
+        })
+      }
+
+      /** Dims keys not yet learned, and marks typed keys and (after a reveal) the answer keys. */
+      function paintKeyboard() {
+        const learned = learnedKeys()
+        const typed = $("answer").value.toUpperCase()
+        for (const letter of Object.keys(KEYS)) {
+          const key = $(`key-${letter}`)
+          key.classList.toggle("locked", !learned.includes(letter))
+          key.classList.toggle("pressed", typed.includes(letter))
+          key.classList.toggle("expected", revealed.includes(letter))
+        }
+      }
+
+      function refreshTyped() {
+        const typed = $("answer").value.replace(/\s+/g, "").toUpperCase()
+        $("typed-radicals").textContent = radicals(typed)
+        paintKeyboard()
+      }
+
+      function typeLetter(letter) {
+        $("answer").value += letter
+        $("answer").focus()
+        refreshTyped()
+      }
+
+      function say(text, isError) {
+        $("feedback").textContent = text
+        $("feedback").className = isError ? "error-msg" : ""
+      }
+
+      function showScore() {
+        $("score").textContent = `${right} right out of ${tried}`
+      }
+
+      function nextCharacter() {
+        const entries = pool()
+        $("pool-size").textContent = `${entries.length} characters in this practice set`
+        entry = entries.length ? pickEntry(entries) : null
+        revealed = ""
+        $("target").textContent = entry ? entry.char : "?"
+        $("answer").value = ""
+        if (!entry) say("No characters match. Try both grades, or a later lesson.", true)
+        refreshTyped()
+        $("answer").focus()
+      }
+
+      function check(event) {
+        event.preventDefault()
+        const typed = $("answer").value
+        if (!entry || !typed.trim()) return
+        tried += 1
+        if (isCorrect(entry, typed, mode())) {
+          right += 1
+          const answer = answerFor(entry, mode())
+          const full = mode() === "quick" ? ` (full code ${entry.code})` : ""
+          say(`Right: ${answer} is ${radicals(answer)}${full}`, false)
+          nextCharacter()
+        } else {
+          say("Not quite. Try again, or show the answer.", true)
+        }
+        showScore()
+      }
+
+      /** Lights up the answer keys and stays on the character, so the learner types it through. */
+      function reveal() {
+        if (!entry) return
+        const answer = answerFor(entry, mode())
+        revealed = answer
+        say(`${entry.char} is ${answer}, which is ${radicals(answer)}. Type it to go on.`, false)
+        paintKeyboard()
+      }
+
+      document.addEventListener("DOMContentLoaded", () => {
+        buildKeyboard()
+        nextCharacter()
+        $("drill").addEventListener("submit", check)
+        $("reveal").addEventListener("click", reveal)
+        $("answer").addEventListener("input", refreshTyped)
+        for (const id of ["lesson", "mode", "grade"]) {
+          $(id).addEventListener("change", () => {
+            say("", false)
+            nextCharacter()
+          })
+        }
+      })
+    </script>
+    <script src="/shared/theme.js"></script>
+    <style>
+      .keyboard {
+        display: flex;
+        flex-direction: column;
+        gap: 0.35rem;
+        overflow-x: auto;
+        padding-bottom: 0.5rem;
+      }
+
+      .kb-row {
+        display: flex;
+        gap: 0.35rem;
+      }
+
+      .kb-row:nth-child(2) {
+        margin-left: 1.2rem;
+      }
+
+      .kb-row:nth-child(3) {
+        margin-left: 2.8rem;
+      }
+
+      .kb-key {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 4rem;
+        min-width: 3.4rem;
+        padding: 0.2rem;
+        font: inherit;
+        line-height: 1.2;
+        color: var(--color-text);
+        background: var(--color-bg-card);
+        border: 1px solid var(--color-border);
+        border-top-width: 5px;
+        border-radius: 4px;
+        cursor: pointer;
+      }
+
+      .kb-key:disabled {
+        opacity: 0.3;
+        cursor: default;
+      }
+
+      .kb-key.locked {
+        opacity: 0.45;
+      }
+
+      .kb-key.pressed {
+        background: var(--color-info-bg);
+        outline: 2px solid var(--color-primary);
+      }
+
+      .kb-key.expected {
+        background: var(--color-success-bg);
+        outline: 2px solid var(--color-success);
+      }
+
+      .kb-letter {
+        font-size: 0.75rem;
+        color: var(--color-text-muted);
+      }
+
+      .kb-radical {
+        font-size: 1.4rem;
+      }
+
+      .kb-name {
+        font-size: 0.65rem;
+        color: var(--color-text-secondary);
+      }
+
+      .group-0 {
+        border-top-color: #3182ce;
+      }
+
+      .group-1 {
+        border-top-color: #16a34a;
+      }
+
+      .group-2 {
+        border-top-color: #d97706;
+      }
+
+      .group-3 {
+        border-top-color: #7c3aed;
+      }
+
+      .kb-legend {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.25rem 1.5rem;
+        padding: 0;
+        list-style: none;
+      }
+
+      .swatch {
+        display: inline-block;
+        width: 1.2rem;
+        margin-right: 0.4rem;
+        vertical-align: middle;
+        border-top: 5px solid;
+      }
+
+      .target {
+        margin: 0.5rem 0;
+        font-size: 5rem;
+        text-align: center;
+      }
+
+      .typed-radicals {
+        min-height: 1.6rem;
+        font-size: 1.3rem;
+        text-align: center;
+      }
+    </style>
+  </head>
+  <body>
+    <a href="#main-content" class="skip-link">Skip to main content</a>
+    <div class="container">
+      <header class="header">
+        <h1>Cangjie Tutor</h1>
+        <p>Learn the Cangjie shape-based input method.</p>
+      </header>
+
+      <main id="main-content" class="main-content">
+        <nav class="breadcrumbs" aria-label="Breadcrumb">
+          <a href="/">Home</a>
+          <span class="separator" aria-hidden="true">/</span>
+          <a href="/chinese/">Language</a>
+          <span class="separator" aria-hidden="true">/</span>
+          <span class="current" aria-current="page">Cangjie Tutor</span>
+        </nav>
+
+        <section class="section">
+          <h2>How Cangjie Works</h2>
+          <p>
+            Pinyin types the sound of a character. Cangjie types its shape. Each letter key stands
+            for one shape, and a character is typed as one to five keys, in the order its shapes are
+            written. Some examples:
+          </p>
+          <ul>
+            <li>明 is 日 (sun) then 月 (moon): the keys A, B.</li>
+            <li>休 is 人 (person) then 木 (wood): the keys O, D.</li>
+            <li>不 is 一 (one) then 火 (fire): the keys M, F.</li>
+          </ul>
+        </section>
+
+        <section class="section">
+          <h2>How to Learn It</h2>
+          <ol>
+            <li>
+              Learn the keys in four groups, in order. Use the name on each key as a memory hook:
+              the A key is the sun, 日.
+            </li>
+            <li>
+              Start with Quick. It types only the first and last key of the full code, so 深, whose
+              full code is E, B, C, D, is typed E, D. It uses the same keys, with half the typing.
+              Switch to Full Cangjie when Quick feels easy.
+            </li>
+            <li>
+              Practice one lesson at a time. A lesson uses only characters made from the keys you
+              have learned so far.
+            </li>
+            <li>
+              When you are stuck, press Show answer. The keys light up. Type the answer to go on.
+            </li>
+          </ol>
+          <p>
+            This page shows the code for each character. It does not teach the rules for splitting a
+            character into shapes. Build the keyboard first, then look for the pattern.
+          </p>
+        </section>
+
+        <section class="section">
+          <h2>The Keyboard</h2>
+          <div id="keyboard" class="keyboard"></div>
+          <ul id="legend" class="kb-legend"></ul>
+        </section>
+
+        <section class="section">
+          <h2>Practice</h2>
+          <p>
+            Characters are the ones taught in Hong Kong schools, from the Unicode Unihan database.
+          </p>
+          <form id="drill" class="form-container">
+            <div class="form-group">
+              <label for="lesson">Lesson:</label>
+              <select id="lesson" class="form-input"></select>
+            </div>
+            <div class="form-group">
+              <label for="mode">Method:</label>
+              <select id="mode" class="form-input">
+                <option value="quick">Quick (first and last key)</option>
+                <option value="full">Full Cangjie</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label for="grade">Characters:</label>
+              <select id="grade" class="form-input">
+                <option value="0">Grades 1 and 2 (970)</option>
+                <option value="1">Grade 1 (460)</option>
+                <option value="2">Grade 2 (510)</option>
+              </select>
+            </div>
+            <p id="pool-size"></p>
+            <div id="target" class="target" lang="zh-Hant"></div>
+            <div class="form-group">
+              <label for="answer">Type the letters:</label>
+              <input
+                id="answer"
+                type="text"
+                class="form-input"
+                autocomplete="off"
+                autocapitalize="characters"
+                spellcheck="false"
+              />
+            </div>
+            <div id="typed-radicals" class="typed-radicals" aria-live="polite"></div>
+            <button type="submit" class="submit-btn">Check</button>
+            <button type="button" id="reveal" class="btn-secondary">Show answer</button>
+          </form>
+          <p id="feedback" aria-live="polite"></p>
+          <p id="score"></p>
+        </section>
+      </main>
+    </div>
+    <script src="/shared/nav.js"></script>
+  </body>
+</html>

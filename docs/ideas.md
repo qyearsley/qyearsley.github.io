@@ -43,6 +43,44 @@ knows pinyin input, so the first goal is to learn the others.
   type, to code-based input. Needs a source for every date; none are recorded
   here.
 
+### Status: Cangjie tutor (2026-12-14, in progress)
+
+Built, not committed, and not yet seen in a real browser. Files:
+`chinese/cangjie.html`, `cangjie.js`, `cangjie-data.js`, `cangjie.test.js`,
+`cangjie.zh.json`, plus a link in `chinese/index.html`. To view it, run
+`npm run dev` and open `/chinese/cangjie.html`.
+
+Decisions so far:
+
+- Cangjie first. Unihan has `kCangjie` for 29,189 characters. It has no Wubi.
+- Characters come from `kGradeLevel` (Hong Kong school grades). Grades 1 and 2
+  give 970 characters. All six grades give 2,632. This Unihan release (Unicode
+  18.0) has no `kFrequency`. `kHanyuPinlu` is another ranking (3,799
+  characters).
+- Quick (first and last key) is the default method, with a Full Cangjie switch.
+  Lesson 1 has 79 characters in Quick and 15 in Full.
+- An on-screen QWERTY keyboard, and four lessons, one per key group.
+- The data file came from a one-off script that joins `kGradeLevel` and
+  `kCangjie`. The script is not kept. The header of `cangjie-data.js` names the
+  source fields.
+
+Still to do:
+
+- Look at the page in a real browser: layout, dark mode, a narrow screen. Only
+  the script was run, in jsdom.
+- Check against a source: the key-to-radical map, the English key names, the four
+  key groups, and the Quick rule. All are from memory and marked so in
+  `cangjie.js`.
+- Read the Unicode terms of use (the page was not reachable). The data file
+  header links to it.
+- The page does not teach how to split a character into shapes. Unihan has only
+  the final code. That needs decomposition data from another source, and it is
+  the same gap as "Shape codes, visualized".
+- On `/zh/`, the keyboard labels and the feedback text stay English because the
+  script writes them. The Chinese text is machine-drafted and needs a read.
+- Later: grades 3 to 6; stroke-based input as an easier method (needs stroke
+  data, which Unihan does not have); Zhuyin.
+
 A terminal version of the tutor is sketched in the `fun-learning` repo's
 `docs/ideas.md`.
 
